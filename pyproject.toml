@@ -5,9 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "mindustry-llm-agent"
 version = "0.1.0"
-description = "Single-cloud-LLM baseline agent for Mindustry experiments"
+description = "Single-agent baseline and shared-model swarm for Mindustry experiments"
 requires-python = ">=3.10"
 dependencies = []
+
+[project.optional-dependencies]
+test = ["jsonschema>=4.18,<5"]
 
 [tool.setuptools.packages.find]
 include = ["mindustry_agent*"]

@@ -13,6 +13,9 @@ MAX_EXPLICIT_PATH_TILES = 192
 MAX_MACRO_COST = 5000
 MAX_REASONING_SUMMARY = 1200
 MAX_STRATEGY_TEXT = 500
+UNIT_COMMAND_MODES = ('attack', 'attack_move', 'rally', 'defend', 'retreat', 'stop')
+CORE_UNIT_COMMAND_MODES = ('idle', 'mine', 'supply', 'defend_core', 'intercept', 'repair', 'rebuild')
+TARGETED_UNIT_MODES = frozenset({'attack', 'attack_move', 'rally', 'defend'})
 
 
 class DecisionError(ValueError):
@@ -258,7 +261,7 @@ def validate_decision(raw: dict[str, Any]) -> dict[str, Any]:
             normalized.append(normalized_action)
         elif action_type == "command_units":
             mode = action.get("mode")
-            if mode not in {"attack", "attack_move", "rally", "defend", "retreat", "stop"}:
+            if mode not in UNIT_COMMAND_MODES:
                 raise DecisionError(
                     f"actions[{index}].mode must be attack, attack_move, rally, defend, retreat, or stop."
                 )
@@ -290,7 +293,7 @@ def validate_decision(raw: dict[str, Any]) -> dict[str, Any]:
                 normalized_action["target_unit_id"] = _integer(
                     action.get("target_unit_id"), f"actions[{index}].target_unit_id"
                 )
-            if mode in {"attack", "attack_move", "rally", "defend"}:
+            if mode in TARGETED_UNIT_MODES:
                 normalized_action["target_x"] = _integer(
                     action.get("target_x"), f"actions[{index}].target_x"
                 )
@@ -373,7 +376,7 @@ def validate_decision(raw: dict[str, Any]) -> dict[str, Any]:
             })
         elif action_type == "command_core_unit":
             mode = action.get("mode")
-            if mode not in {"idle", "mine", "supply", "defend_core", "intercept", "repair", "rebuild"}:
+            if mode not in CORE_UNIT_COMMAND_MODES:
                 raise DecisionError(
                     f"actions[{index}].mode must be idle, mine, supply, defend_core, intercept, repair, or rebuild."
                 )
@@ -1706,7 +1709,7 @@ def _compact_defense_analysis(raw: Any) -> dict[str, Any]:
     return result
 
 
-def compact_state(state: dict[str, Any]) -> dict[str, Any]:
+def compact_state(state: dict[str, Any], *, production_placement_limit: int | None = 24) -> dict[str, Any]:
     """Keep only decision-relevant fields so cloud latency does not scale with map detail."""
     stockpile_rts = (
         isinstance(state.get("game_mode_variant"), dict)
@@ -1982,7 +1985,8 @@ def compact_state(state: dict[str, Any]) -> dict[str, Any]:
             ).encode("utf-8")
         ).digest())
         # Preserve spatial choice while bounding a static catalog that is resent every turn.
-        placement_options = placement_options[:24]
+        if production_placement_limit is not None:
+            placement_options = placement_options[:production_placement_limit]
         for index, option in enumerate(placement_options):
             option["placement_option_id"] = f"production:{index}"
         compact["rts_production_placement_options"] = {
