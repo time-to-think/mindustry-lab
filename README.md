@@ -19,12 +19,52 @@ The current showcase compares `glm-5.3-flash:cloud` as the Sharded team with `de
 
 The Java bridge exposes server-authoritative state and validates actions. Python handles model calls, state compaction, recent-event feedback, and action normalization. Mindustry's own movement and combat systems execute the accepted commands.
 
+## Optional shared-model local swarm
+
+`mindustry_agent/swarm/` adds production and combat roles sharing one local model
+endpoint, with commander inference only for actual proposal conflicts. Roles write
+structured proposals and requests/replies; one executor revalidates the latest state
+and submits the compatible actions through the existing API. Contract version is
+`role-actions-v6-targets`: role-specific schemas, 7200-tick observation-based TTL,
+semantic target IDs resolved to server coordinates, and optional emergency polling.
+The original `python -m mindustry_agent` single-agent baseline remains available;
+its decision/repair path and default compression limit are preserved.
+
+Windows runs the game and Python agent; Linux can serve Qwen3 14B over a loopback
+model API reached through SSH. See [Windows setup](mindustry_agent/swarm/WINDOWS.md),
+[architecture and tools](mindustry_agent/swarm/README.md), and
+[validation evidence](mindustry_agent/swarm/VALIDATION.md).
+
+The episode scratchpad is shared in memory. Persistent SQLite case retrieval is
+**disabled by default** and requires an explicit database and reviewed environment
+ID. Offline ingestion requires execution receipts, later battlefield observations
+and a terminal match result; API acceptance alone is not a positive strategy label.
+
+The operator reports Windows live smoke success for ground-factory construction,
+dagger production, commanding three daggers toward the enemy core at (139,40), and
+simultaneously queuing three more daggers; both submitted actions returned ok=true.
+These are gameplay/API checks, not a completed PvP evaluation. The Linux frozen replay
+and forced candidate diagnostic are documented separately. **A complete match against
+DeepSeek, victory rates and memory/role ablations remain unverified.** Shared GPU
+contention and sequential inference can still make proposals stale.
+
+Offline tests (no GPU, model or game server required):
+
+```bash
+python -m pip install -e ".[test]"
+python -m unittest discover -s tests -q
+```
+
+Model weights, local runtimes, raw execution logs, credentials and case databases are
+excluded. State-only Windows regression fixtures under tests/fixtures contain game
+facts needed to reproduce the reported bugs; they are not execution or model logs.
+
 ## Repository layout
 
 ```text
 plugin/             Headless server bridge and RTS rules
 client-plugin/      Spectator cleanup and viewing support
-mindustry_agent/    Cloud LLM decision loop
+mindustry_agent/    Single-agent baseline and optional shared-model swarm
 scripts/            Windows PowerShell and macOS/Linux shell launchers
 tests/              Python contract and behavior tests
 mindustry/          Reviewed Mindustry source submodule
