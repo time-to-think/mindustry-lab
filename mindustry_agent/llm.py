@@ -604,6 +604,36 @@ class OpenAICompatibleLlm:
         self.reasoning_effort = reasoning_effort
         self.json_mode = json_mode
 
+    def complete_json(self, system: str, context: dict[str, Any], *, schema: dict | None = None,
+                      history: list[dict[str, str]] | None = None) -> LlmResult:
+        """Shared transport for structured clients; callers validate their own schema.
+
+        The baseline decide/repair path intentionally remains unchanged.
+        """
+        payload: dict[str, Any] = {
+            "model": self.model, "temperature": 0.2, "max_tokens": self.max_tokens,
+            "reasoning_effort": self.reasoning_effort,
+            "messages": [
+                {"role": "system", "content": system},
+                *(history or []),
+                {"role": "user", "content": json.dumps(context, ensure_ascii=False, separators=(',', ':'))},
+            ],
+        }
+        if self.json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        if schema is not None:
+            payload["response_format"] = {
+                "type": "json_schema", "json_schema": {"name": "role_response", "schema": schema},
+            }
+        started = time.perf_counter()
+        response = request_json(
+            self.url, method="POST", payload=payload,
+            headers={"Authorization": f"Bearer {self.api_key}"}, timeout=self.timeout_seconds,
+        )
+        raw = _message_text(response)
+        return LlmResult(extract_json_object(raw), time.perf_counter() - started,
+                         response.get("usage", {}), raw)
+
     def decide(
         self,
         state: dict[str, Any],
